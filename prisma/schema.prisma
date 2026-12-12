@@ -1,0 +1,296 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum AccountStatus {
+  active
+  suspended
+}
+
+enum ReportType {
+  lost
+  found
+}
+
+enum ReportStatus {
+  searching
+  match_found
+  connection_requested
+  connection_accepted
+  verification
+  ready_for_handover
+  recovered
+  closed
+  cancelled
+  rejected
+}
+
+enum Moderation {
+  pending
+  approved
+  flagged
+  removed
+}
+
+enum MatchStatus {
+  suggested
+  requested
+  accepted
+  declined
+  dismissed
+}
+
+enum RequestStatus {
+  pending
+  accepted
+  declined
+  cancelled
+}
+
+model Counter {
+  key   String @id
+  value Int    @default(0)
+}
+
+model User {
+  id                String        @id @default(uuid()) @db.Uuid
+  user_code         String        @unique
+  email             String        @unique
+  password_hash     String
+  full_name         String
+  department        String?
+  phone             String?
+  role              Role          @default(user)
+  status            AccountStatus @default(active)
+  email_verified_at DateTime?
+  mfa_secret        String?
+  mfa_enabled       Boolean       @default(false)
+  created_at        DateTime      @default(now())
+  updated_at        DateTime      @updatedAt
+
+  tokens        AuthToken[]
+  reports       ItemReport[]
+  images        ImageFile[]
+  notifications Notification[]
+  sent_requests     ConnectionRequest[] @relation("Requester")
+  received_requests ConnectionRequest[] @relation("Recipient")
+  participations    ConversationParticipant[]
+  messages          Message[]
+  blocks_made       UserBlock[] @relation("Blocker")
+  blocks_received   UserBlock[] @relation("Blocked")
+  moderation_filed    ModerationReport[] @relation("Reporter")
+  moderation_resolved ModerationReport[] @relation("Resolver")
+  audit_logs        AuditLog[]
+  status_actions    ReportStatusHistory[]
+}
+
+model AuthToken {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @db.Uuid
+  type       String   // 'verify' | 'reset'
+  token_hash String   @unique
+  expires_at DateTime
+  used_at    DateTime?
+  created_at DateTime @default(now())
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  @@index([user_id, type])
+  @@index([expires_at])
+}
+
+model ImageFile {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @db.Uuid
+  mime       String
+  size       Int
+  data       Bytes?   // inline bytes when Vercel Blob is not configured (local development)
+  url        String?  // private Vercel Blob URL when Blob storage is configured
+  created_at DateTime @default(now())
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  @@index([user_id])
+  @@index([created_at])
+}
+
+model ItemReport {
+  id                      String       @id @default(uuid()) @db.Uuid
+  report_number           String       @unique
+  type                    ReportType
+  user_id                 String       @db.Uuid
+  item_name               String
+  category                String
+  description             String
+  brand                   String?
+  color                   String?
+  event_date              DateTime     @db.Date
+  event_time              String?
+  location                String
+  distinguishing_features String?
+  image_path              String?      // id of an ImageFile
+  status                  ReportStatus @default(searching)
+  moderation              Moderation   @default(pending)
+  created_at              DateTime     @default(now())
+  updated_at              DateTime     @updatedAt
+  resolved_at             DateTime?
+
+  user          User                  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  secret        ReportPrivate?
+  history       ReportStatusHistory[]
+  lost_matches  ItemMatch[]           @relation("LostSide")
+  found_matches ItemMatch[]           @relation("FoundSide")
+  conversations Conversation[]
+
+  @@index([user_id])
+  @@index([type, status])
+  @@index([category])
+  @@index([created_at])
+  @@index([type, status, moderation, category])   // matching + search
+  @@index([status, created_at])                   // retention job
+}
+
+model ReportPrivate {
+  report_id         String     @id @db.Uuid
+  verification_info String?
+  handover_location String?
+  contact_preference String?
+  report            ItemReport @relation(fields: [report_id], references: [id], onDelete: Cascade)
+}
+
+model ReportStatusHistory {
+  id          String        @id @default(uuid()) @db.Uuid
+  report_id   String        @db.Uuid
+  from_status ReportStatus?
+  to_status   ReportStatus
+  actor_id    String?       @db.Uuid
+  reason      String?
+  created_at  DateTime      @default(now())
+  report      ItemReport    @relation(fields: [report_id], references: [id], onDelete: Cascade)
+  actor       User?         @relation(fields: [actor_id], references: [id], onDelete: SetNull)
+  @@index([report_id, created_at])
+}
+
+model ItemMatch {
+  id              String      @id @default(uuid()) @db.Uuid
+  lost_report_id  String      @db.Uuid
+  found_report_id String      @db.Uuid
+  score           Float
+  breakdown       Json
+  status          MatchStatus @default(suggested)
+  created_at      DateTime    @default(now())
+  lost            ItemReport  @relation("LostSide", fields: [lost_report_id], references: [id], onDelete: Cascade)
+  found           ItemReport  @relation("FoundSide", fields: [found_report_id], references: [id], onDelete: Cascade)
+  connection      ConnectionRequest?
+  @@unique([lost_report_id, found_report_id])
+  @@index([found_report_id])
+}
+
+model ConnectionRequest {
+  id              String        @id @default(uuid()) @db.Uuid
+  match_id        String        @unique @db.Uuid
+  requester_id    String        @db.Uuid
+  recipient_id    String        @db.Uuid
+  status          RequestStatus @default(pending)
+  message         String?
+  lost_confirmed  Boolean       @default(false)
+  found_confirmed Boolean       @default(false)
+  handover_otp_hash       String?
+  handover_otp_expires_at DateTime?
+  created_at      DateTime      @default(now())
+  responded_at    DateTime?
+  match           ItemMatch     @relation(fields: [match_id], references: [id], onDelete: Cascade)
+  requester       User          @relation("Requester", fields: [requester_id], references: [id], onDelete: Cascade)
+  recipient       User          @relation("Recipient", fields: [recipient_id], references: [id], onDelete: Cascade)
+  conversation    Conversation?
+  @@index([recipient_id, status])
+  @@index([requester_id])
+}
+
+model Conversation {
+  id            String   @id @default(uuid()) @db.Uuid
+  connection_id String?  @unique @db.Uuid
+  created_at    DateTime @default(now())
+  connection    ConnectionRequest? @relation(fields: [connection_id], references: [id], onDelete: SetNull)
+  report_id     String?  @db.Uuid
+  report        ItemReport? @relation(fields: [report_id], references: [id], onDelete: SetNull)
+  participants  ConversationParticipant[]
+  messages      Message[]
+}
+
+model ConversationParticipant {
+  conversation_id String       @db.Uuid
+  user_id         String       @db.Uuid
+  last_read_at    DateTime     @default(now())
+  conversation    Conversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  user            User         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  @@id([conversation_id, user_id])
+  @@index([user_id])
+}
+
+model Message {
+  id              String       @id @default(uuid()) @db.Uuid
+  conversation_id String       @db.Uuid
+  sender_id       String       @db.Uuid
+  body            String
+  created_at      DateTime     @default(now())
+  conversation    Conversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  sender          User         @relation(fields: [sender_id], references: [id], onDelete: Cascade)
+  @@index([conversation_id, created_at])
+}
+
+model UserBlock {
+  blocker_id String   @db.Uuid
+  blocked_id String   @db.Uuid
+  created_at DateTime @default(now())
+  blocker    User     @relation("Blocker", fields: [blocker_id], references: [id], onDelete: Cascade)
+  blocked    User     @relation("Blocked", fields: [blocked_id], references: [id], onDelete: Cascade)
+  @@id([blocker_id, blocked_id])
+}
+
+model Notification {
+  id         String    @id @default(uuid()) @db.Uuid
+  user_id    String    @db.Uuid
+  type       String
+  title      String
+  body       String?
+  link       String?
+  read_at    DateTime?
+  created_at DateTime  @default(now())
+  user       User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  @@index([user_id, created_at])
+  @@index([user_id, read_at])
+  @@index([read_at])
+}
+
+model ModerationReport {
+  id          String    @id @default(uuid()) @db.Uuid
+  reporter_id String    @db.Uuid
+  target_type String
+  target_id   String
+  reason      String
+  status      String    @default("open")
+  resolved_by String?   @db.Uuid
+  resolved_at DateTime?
+  created_at  DateTime  @default(now())
+  reporter    User      @relation("Reporter", fields: [reporter_id], references: [id], onDelete: Cascade)
+  resolver    User?     @relation("Resolver", fields: [resolved_by], references: [id], onDelete: SetNull)
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  admin_id    String?  @db.Uuid
+  action      String
+  entity_type String
+  entity_id   String?
+  reason      String?
+  created_at  DateTime @default(now())
+  admin       User?    @relation(fields: [admin_id], references: [id], onDelete: SetNull)
+  @@index([created_at])
+}

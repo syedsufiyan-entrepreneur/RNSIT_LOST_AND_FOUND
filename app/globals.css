@@ -1,0 +1,302 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Design tokens
+   Dark is the primary identity. `:root` carries the light fallback so the
+   existing theme toggle keeps working, and `.dark` carries the console palette.
+   ──────────────────────────────────────────────────────────────────────────── */
+:root {
+  --bg: #f7f7fb;
+  --bg-rgb: 247 247 251;
+  --surface: #ffffff;
+  --surface-rgb: 255 255 255;
+  --surface2: #f0f0f6;
+  --surface2-rgb: 240 240 246;
+  --surface3: #e7e7f0;
+  --surface3-rgb: 231 231 240;
+  --text: #14141f;
+  --text-rgb: 20 20 31;
+  --muted-fg: rgba(20, 20, 31, 0.62);
+  --border: rgba(20, 20, 31, 0.1);
+  --border-strong: rgba(20, 20, 31, 0.16);
+  --primary: #6a5cd8;
+  --primary-rgb: 106 92 216;
+  --primary-foreground: #ffffff;
+  --accent: #6a5cd8;
+  --accent-rgb: 106 92 216;
+  --accent2: #2575fc;
+  --accent2-rgb: 37 117 252;
+  --destructive: #dc2626;
+  --destructive-rgb: 220 38 38;
+  --cyan: #0891b2;
+  --green: #059669;
+  --yellow: #b45309;
+  --red: #dc2626;
+  --ring: 0 0 0 3px rgba(106, 92, 216, 0.22);
+  --gradient: linear-gradient(135deg, #7c6fe0, #2575fc);
+  --shadow-card: 0 1px 0 rgba(20, 20, 31, 0.03), 0 18px 40px -28px rgba(20, 20, 31, 0.35);
+  --shadow-lift: 0 22px 52px -26px rgba(20, 20, 31, 0.4);
+}
+
+.dark {
+  --bg: #080810;
+  --bg-rgb: 8 8 16;
+  --surface: #0e0e18;
+  --surface-rgb: 14 14 24;
+  --surface2: #13131f;
+  --surface2-rgb: 19 19 31;
+  --surface3: #191926;
+  --surface3-rgb: 25 25 38;
+  --text: #f2f2fa;
+  --text-rgb: 242 242 250;
+  --muted-fg: rgba(255, 255, 255, 0.45);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.12);
+  --primary: #7c6fe0;
+  --primary-rgb: 124 111 224;
+  --primary-foreground: #ffffff;
+  --accent: #7c6fe0;
+  --accent-rgb: 124 111 224;
+  --accent2: #2575fc;
+  --accent2-rgb: 37 117 252;
+  --destructive: #ef4444;
+  --destructive-rgb: 239 68 68;
+  --cyan: #22d3ee;
+  --green: #10b981;
+  --yellow: #f59e0b;
+  --red: #ef4444;
+  --ring: 0 0 0 3px rgba(124, 111, 224, 0.15);
+  --gradient: linear-gradient(135deg, #7c6fe0, #2575fc);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 22px 50px -30px rgba(0, 0, 0, 0.95);
+  --shadow-lift: 0 28px 70px -32px rgba(0, 0, 0, 1);
+}
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
+}
+.dark {
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--font-body), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", sans-serif;
+  line-height: 1.6;
+  text-rendering: optimizeLegibility;
+  font-size: 1rem;
+  background: var(--bg);
+  color: var(--text);
+  /* Prevent horizontal scrolling */
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display), "Playfair Display", serif;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+::selection {
+  background: rgba(124, 111, 224, 0.32);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: var(--ring);
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Touch targets and form rules
+   The component classes own height/padding. Keep 16px inputs on phones so iOS
+   does not zoom on focus, but do not let this block-size rule inflate desktop
+   icon buttons and nav links.
+   ──────────────────────────────────────────────────────────────────────────── */
+input, select, textarea {
+  font-size: 16px;  /* prevents iOS zoom on focus */
+}
+@media (min-width: 768px) {
+  input, select, textarea { font-size: 0.875rem; }
+}
+@media (max-width: 767px) {
+  button, [role="button"] { min-height: 44px; }
+}
+@media (pointer: coarse) {
+  button, [role="button"] { min-width: 44px; }
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Image and media scaling
+   ──────────────────────────────────────────────────────────────────────────── */
+img, video, iframe {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Layout utilities — mobile-first
+   ──────────────────────────────────────────────────────────────────────────── */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  text-align: left;
+}
+.data-table th {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted-fg);
+}
+.data-table tbody tr + tr {
+  border-top: 1px solid var(--border);
+}
+.data-table tbody tr:hover {
+  background: rgb(var(--surface2-rgb) / 0.6);
+}
+
+/* ──────────────────────────────────────────────────────────────────────────────
+   Brand surfaces and custom utilities (plain CSS: no @apply, so builds never
+   depend on Tailwind layer processing for these names).
+   ────────────────────────────────────────────────────────────────────────────── */
+.ambient {
+  min-height: 100vh;
+  color: var(--text);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(60rem 40rem at 12% -10%, rgb(var(--accent-rgb) / 0.1), transparent 60%),
+    radial-gradient(52rem 36rem at 100% 0%, rgb(var(--accent2-rgb) / 0.08), transparent 55%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+.glass {
+  background: rgb(var(--surface-rgb) / 0.72);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+
+.eyebrow {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.text-gradient {
+  background-image: var(--gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  .text-gradient {
+    color: var(--accent);
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+.hero-grid {
+  background-image:
+    linear-gradient(to right, rgb(var(--text-rgb) / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--text-rgb) / 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 60% 60% at 50% 40%, #000 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse 60% 60% at 50% 40%, #000 30%, transparent 75%);
+}
+
+.hover-lift {
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hover-lift:hover {
+    border-color: rgb(var(--accent-rgb) / 0.35);
+    box-shadow: var(--shadow-lift);
+  }
+}
+
+/* ── Keyframe animations ─────────────────────────────────────────────────────── */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-rise {
+  animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
+}
+.animate-float-slow {
+  animation: float-slow 9s ease-in-out infinite;
+}
+
+@keyframes theme-pop {
+  0% { opacity: 0.4; transform: rotate(-20deg) scale(0.8); }
+  100% { opacity: 1; transform: none; }
+}
+.animate-theme-pop {
+  animation: theme-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.toast-in {
+  animation: toast-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Scroll-driven reveal, with a no-op fallback where the timeline is unsupported. */
+@supports (animation-timeline: view()) {
+  @keyframes scroll-reveal {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: none; }
+  }
+  .scroll-reveal {
+    animation: scroll-reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 30%;
+  }
+}
+
+/* ── Motion preferences ──────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-rise,
+  .animate-float-slow,
+  .animate-theme-pop,
+  .toast-in,
+  .scroll-reveal {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
