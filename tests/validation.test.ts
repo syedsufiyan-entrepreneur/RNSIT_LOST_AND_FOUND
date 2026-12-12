@@ -1,12 +1,26 @@
 import { describe, it, expect } from "vitest";
-import { registerSchema, loginSchema, reportSchema } from "@/lib/validation";
+import { registerSchema, loginSchema, forgotSchema, reportSchema } from "@/lib/validation";
 
 describe("college e-mail validation", () => {
   const base = { full_name: "Test User", password: "Abcdefghij1", confirm: "Abcdefghij1" };
-  it("accepts @rnsit.ac.in", () => expect(registerSchema.safeParse({ ...base, email: "Student@RNSIT.ac.in" }).success).toBe(true));
-  it.each(["a@gmail.com", "a@rnsit.ac.in.evil.com", "a@evilrnsit.ac.in", "a@sub.rnsit.ac.in", "a@rnsit.ac.in@x.com"])("rejects %s", (email) => {
+  it("accepts @rnsit.ac.in and stores it trimmed + lowercased", () => {
+    const parsed = registerSchema.safeParse({ ...base, email: "  USER@RNSIT.AC.IN  " });
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data.email).toBe("user@rnsit.ac.in");
+    expect(loginSchema.safeParse({ email: "USER@RNSIT.AC.IN", password: "x" }).success).toBe(true);
+    expect(forgotSchema.safeParse({ email: "USER@RNSIT.AC.IN" }).success).toBe(true);
+  });
+  it.each([
+    "user@gmail.com",
+    "user@rnsit.ac.in.evil.com",
+    "user@evil-rnsit.ac.in",
+    "user@evilrnsit.ac.in",
+    "user@sub.rnsit.ac.in",
+    "user@rnsit.ac.in@x.com",
+  ])("rejects %s on register, login and forgot", (email) => {
     expect(registerSchema.safeParse({ ...base, email }).success).toBe(false);
     expect(loginSchema.safeParse({ email, password: "x" }).success).toBe(false);
+    expect(forgotSchema.safeParse({ email }).success).toBe(false);
   });
   it("rejects weak or mismatched passwords", () => {
     expect(registerSchema.safeParse({ ...base, email: "a@rnsit.ac.in", password: "short", confirm: "short" }).success).toBe(false);
